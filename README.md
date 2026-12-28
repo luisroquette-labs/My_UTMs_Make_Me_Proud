@@ -452,7 +452,7 @@ integracoes/
   modelo-nova-integracao.md   template for the next channels
 scripts/
   validar-tracking-link.py    deterministic form validator + 13 regression cases
-  gerar-dashboard.py          deterministic dashboard generator + 8 regression cases
+  gerar-dashboard.py          deterministic dashboard generator + 9 regression cases
 dashboard/
   dados-exemplo.json          canonical storage-layer export shape
   index.html                  generated reference dashboard (opens offline)
@@ -479,7 +479,7 @@ The metrics contract's dashboard consumer, shipped as a deterministic generator 
 ```bash
 # regenerate the committed reference dashboard
 python3 scripts/gerar-dashboard.py --input dashboard/dados-exemplo.json --output dashboard/index.html
-# regression suite (8 cases)
+# regression suite (9 cases)
 python3 scripts/gerar-dashboard.py --self-test
 ```
 

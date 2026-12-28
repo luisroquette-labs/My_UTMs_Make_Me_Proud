@@ -10,4 +10,4 @@ Reject unknown slugs as export corruption. Build origins from event snapshots, n
 
 ## Consequences
 
-The exporter must preserve referential integrity and event UTM snapshots. Tests must keep the missing-day, zero, window and origin distinctions. A malformed expiry currently escapes validation and is tracked in issue #5; this ADR does not endorse that behavior.
+The exporter must preserve referential integrity and event UTM snapshots. Tests must keep the missing-day, zero, window and origin distinctions. A malformed link expiry is rejected at the input boundary with an error that names the link; `expires_at` accepts an ISO date, an ISO timestamp, or `null`/empty for no expiry.
