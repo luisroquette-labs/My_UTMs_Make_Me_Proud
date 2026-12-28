@@ -5,6 +5,12 @@ All notable changes to this skill are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `scripts/gerar-dashboard.py` rejects a malformed `links[].expires_at` with an error that names the link, instead of showing the link as active.
+
 ## [1.2.0] - 2026-08-18
 
 ### Added

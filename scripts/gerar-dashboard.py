@@ -32,7 +32,7 @@ import csv
 import io
 import json
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from html import escape
 
 
@@ -49,6 +49,15 @@ WINDOWS = (7, 30, 90)
 
 def _err(msg):
     raise ValueError(msg)
+
+
+def _dia_de_validade(valor):
+    """Return the expiry day, or None when the link has no expiry."""
+    if valor is None or valor == "":
+        return None
+    if not isinstance(valor, str):
+        _err("expires_at deve ser texto ISO")
+    return datetime.fromisoformat(valor.replace("Z", "+00:00")).date()
 
 
 def validar(dados):
@@ -75,6 +84,13 @@ def validar(dados):
             erros.append(f"{onde}: saude inválido: {link['saude']!r}")
         if "is_active" in link and not isinstance(link["is_active"], bool):
             erros.append(f"{onde}: is_active deve ser booleano")
+        if "expires_at" in link:
+            try:
+                _dia_de_validade(link["expires_at"])
+            except ValueError:
+                erros.append(f"{onde} (slug {link.get('slug')!r}): expires_at inválido "
+                             "(esperado data ou data com hora em ISO, ou null): "
+                             f"{link['expires_at']!r}")
         if "slug" in link and not (isinstance(link["slug"], str) and link["slug"]):
             erros.append(f"{onde}: slug vazio ou não-string")
         elif "slug" in link:
@@ -127,12 +143,9 @@ def status_link(link, report_date):
     """Derived status, deterministic precedence: paused > expired > broken > active."""
     if not link.get("is_active", True):
         return "pausado"
-    if link.get("expires_at"):
-        try:
-            if date.fromisoformat(str(link["expires_at"])[:10]) < report_date:
-                return "expirado"
-        except ValueError:
-            pass
+    validade = _dia_de_validade(link.get("expires_at"))
+    if validade is not None and validade < report_date:
+        return "expirado"
     if link.get("saude") == "broken":
         return "quebrado"
     return "ativo"
@@ -577,6 +590,31 @@ def _sistema_de_teste():
         assert por_slug["lp-a"][-2] == "2"
         assert por_slug["lp-b"][-2] == "0"
         assert por_slug["lp-e"][9] == "pausado"
+
+    @caso("expires_at inválido -> erro que nomeia o link; formatos ISO e vazio aceitos")
+    def _9():
+        for invalido in ("not-a-date", "2026-13-01", "2026-02-30", "2026-08-01 lixo",
+                         "01/08/2026", " ", 0, False, 20260801, []):
+            dados = _fixture()
+            dados["links"][0]["expires_at"] = invalido
+            erros = validar(dados)
+            assert len(erros) == 1, f"deveria recusar: {invalido!r}"
+            assert "links[0]" in erros[0] and "lp-a" in erros[0] and "expires_at" in erros[0]
+        for valido, esperado in ((None, "ativo"), ("", "ativo"),
+                                 ("2026-08-17", "expirado"), ("2026-08-18", "ativo"),
+                                 ("2026-08-19", "ativo"), ("2026-08-17T23:59:59Z", "expirado"),
+                                 ("2026-08-17 10:00:00", "expirado"),
+                                 ("2026-08-17T10:00:00.123456-03:00", "expirado"),
+                                 ("2026-08-18T00:00:00Z", "ativo")):
+            dados = _fixture()
+            dados["links"][0]["expires_at"] = valido
+            assert validar(dados) == [], f"deveria aceitar: {valido!r}"
+            assert status_link(dados["links"][0], date(2026, 8, 18)) == esperado
+            dados["links"][0]["saude"] = "broken"
+            quebrado = "expirado" if esperado == "expirado" else "quebrado"
+            assert status_link(dados["links"][0], date(2026, 8, 18)) == quebrado
+            dados["links"][0]["is_active"] = False
+            assert status_link(dados["links"][0], date(2026, 8, 18)) == "pausado"
 
     return casos
 
